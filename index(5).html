@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Kruthik's new Game</title>
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #0f172a;
+            text-align: center;
+            color: white;
+            font-family: Arial;
+        }
+
+        canvas {
+            display: block;
+            margin: auto;
+            background: #1e293b;
+        }
+
+        h2 {
+            margin-top: 10px;
+        }
+
+        /* Start Screen */
+        #startScreen {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Pause Button (top right) */
+        #pauseBtn {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            display: none;
+        }
+
+        button {
+            padding: 10px 20px;
+            border-radius: 20px;
+            border: none;
+            background: #38bdf8;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        p {
+            margin: 5px;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>Enjoy the game</h2>
+
+<!-- Start Screen -->
+<div id="startScreen">
+    <button onclick="startGame()">▶ Start Game</button>
+</div>
+
+<!-- Pause Button -->
+<button id="pauseBtn" onclick="togglePause()">⏸ Pause</button>
+
+<canvas id="gameCanvas" width="500" height="400"></canvas>
+
+<p id="score">Score: 0</p>
+
+
+<script>
+let canvas = document.getElementById("gameCanvas");
+let ctx = canvas.getContext("2d");
+
+// PLAYER
+let player = {
+    x: 80,
+    y: 150,
+    size: 20,
+    velocity: 0
+};
+
+let gravity = 0.5;
+let lift = -6;
+
+// PIPES
+let pipes = [];
+let gap = 110;
+
+// GAME STATE
+let score = 0;
+let gameRunning = false;
+let paused = false;
+
+
+
+// CONTROL (tap = smooth lift)
+document.addEventListener("keydown", fly);
+document.addEventListener("touchstart", fly);
+
+function fly() {
+    if (gameRunning && !paused) {
+        player.velocity = lift;
+    }
+}
+
+// START GAME
+function startGame() {
+    document.getElementById("startScreen").style.display = "none";
+    document.getElementById("pauseBtn").style.display = "block";
+    gameRunning = true;
+}
+
+// PAUSE / RESUME
+function togglePause() {
+    paused = !paused;
+    document.getElementById("pauseBtn").innerText = paused ? "▶ Resume" : "⏸ Pause";
+}
+
+// CREATE PIPES
+function createPipe() {
+    if (!gameRunning || paused) return;
+
+    let top = Math.random() * 150 + 20;
+
+    pipes.push({
+        x: canvas.width,
+        top: top,
+        bottom: top + gap,
+        passed: false
+    });
+}
+
+setInterval(createPipe, 1500);
+
+// GAME LOOP
+function update() {
+
+    if (!gameRunning || paused) {
+        requestAnimationFrame(update);
+        return;
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // PHYSICS (smooth)
+    player.velocity += gravity;
+    player.velocity *= 0.9;
+    player.y += player.velocity;
+
+    // BOUNDARY
+    if (player.y > canvas.height || player.y < 0) {
+        endGame();
+    }
+
+    // DRAW PLAYER
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(player.x, player.y, player.size, player.size);
+
+    // PIPES
+    ctx.fillStyle = "red";
+
+    for (let i = 0; i < pipes.length; i++) {
+        let p = pipes[i];
+        p.x -= 3;
+
+        ctx.fillRect(p.x, 0, 30, p.top);
+        ctx.fillRect(p.x, p.bottom, 30, canvas.height);
+
+        // COLLISION
+        if (
+            player.x < p.x + 30 &&
+            player.x + player.size > p.x &&
+            (player.y < p.top || player.y + player.size > p.bottom)
+        ) {
+            endGame();
+        }
+
+        // SCORE (only once per pipe)
+        if (!p.passed && p.x < player.x) {
+            score++;
+            p.passed = true;
+        }
+    }
+
+    // REMOVE OLD PIPES
+    pipes = pipes.filter(p => p.x > -30);
+
+    document.getElementById("score").innerText = "Score: " + score;
+
+    requestAnimationFrame(update);
+}
+
+update();
+
+// GAME OVER
+function endGame() {
+    gameRunning = false;
+
+    let previousHigh = localStorage.getItem("highScore") || 0;
+
+    if (score > previousHigh) {
+        localStorage.setItem("highScore", score);
+    }
+
+    alert("Game Over your Score: " + score);
+    location.reload();
+}
+</script>
+
+</body>
+</html>
